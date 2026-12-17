@@ -43,6 +43,11 @@ the system's own screenshot shortcuts are used.
 thumbnails. Click one to open it; hover to copy, reveal in the file manager or delete;
 double-click a name to rename it.
 
+**Copy several screenshots at once**, from there or from the search: click the round
+tick that shows on a screenshot under the pointer (or `Cmd`/`Ctrl` + click), tick the
+others, then copy. Several are copied as files, to paste in a folder, a mail or a chat;
+one alone is copied as a picture.
+
 **Open the search from anywhere** with the global shortcut (default
 `Cmd + /` on macOS, `Ctrl + /` on Windows — both customizable in Settings),
 then type to filter and use the keyboard:
@@ -51,7 +56,8 @@ then type to filter and use the keyboard:
 |---|---|---|
 | Move in the list | `↑` `↓` | `↑` `↓` |
 | Preview | `↩` | `Enter` |
-| Copy | `Cmd + C` | `Ctrl + C` |
+| Copy (the ticked ones, or the current one) | `Cmd + C` | `Ctrl + C` |
+| Tick several | `⇧↓` `⇧↑` | `Shift + ↓` `Shift + ↑` |
 | Rename | `Cmd + E` | `Ctrl + E` |
 | Open folder | `Cmd + R` | `Ctrl + R` |
 | Move to Trash | `Cmd + ⌫` | `Ctrl + ⌫` |

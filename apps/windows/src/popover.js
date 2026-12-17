@@ -2,6 +2,7 @@ import { invoke, listen, currentWindow, el, svgIcon, ICONS, GLYPH_SVG, dayLabel 
 import { t } from "./i18n.js";
 import { renderTile } from "./screenshot-tile.js";
 import { renderAccessCard } from "./access-card.js";
+import { createPopoverSelection } from "./popover-selection.js";
 
 const FILTERS = [
   { id: "all", label: t("All"), matches: () => true },
@@ -28,6 +29,8 @@ const renaming = {
   },
 };
 
+const selection = createPopoverSelection({ isRenaming: () => Boolean(state.renamingId) });
+
 document.querySelector("#header .glyph").innerHTML = GLYPH_SVG;
 document.getElementById("settings-btn").innerHTML = svgIcon(ICONS.gear);
 document.querySelector("#spotlight-btn span").innerHTML = svgIcon(ICONS.search);
@@ -46,6 +49,7 @@ async function refresh() {
   state.vaultDir = vaultDir;
   document.getElementById("spotlight-kbd").textContent = hotkeys.find((h) => h.action === "spotlight").display;
   render();
+  selection.ticks.keepOnly(shots);
 }
 
 function visibleShots() {
@@ -122,23 +126,24 @@ function renderContent(visible) {
   for (const [label, shots] of byDay) {
     groupsEl.appendChild(el("div", "day-label", label));
     const grid = el("div", "grid");
-    for (const shot of shots) grid.appendChild(renderTile(shot, renaming));
+    for (const shot of shots) grid.appendChild(renderTile(shot, renaming, selection));
     groupsEl.appendChild(grid);
   }
+  selection.paintTiles();
 }
 
 document.getElementById("settings-btn").addEventListener("click", () => invoke("open_settings_window"));
 document.getElementById("spotlight-btn").addEventListener("click", () => invoke("open_spotlight_from_popover"));
 document.getElementById("quit-btn").addEventListener("click", () => invoke("quit_app"));
 
-listen("screenshot-added", refresh);
-listen("screenshot-removed", refresh);
-listen("screenshot-renamed", refresh);
-listen("screenshots-reloaded", refresh);
-listen("access-failure-changed", refresh);
-
-currentWindow().onFocusChanged(({ payload: focused }) => {
-  if (focused) refresh();
+for (const event of ["screenshot-added", "screenshot-removed", "screenshots-reloaded", "access-failure-changed"]) {
+  listen(event, refresh);
+}
+listen("screenshot-renamed", ({ payload }) => {
+  selection.ticks.rename(payload.old_id, payload.item.id);
+  refresh();
 });
+
+currentWindow().onFocusChanged(({ payload: focused }) => focused && refresh());
 
 refresh();

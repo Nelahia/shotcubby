@@ -137,6 +137,12 @@
 "Open" = "Ouvrir";
 "Reveal in Finder" = "Afficher dans le Finder";
 "Copied" = "Copié";
+"%lld screenshots copied" = "%lld captures copiées";
+"Select" = "Sélectionner";
+"Deselect" = "Désélectionner";
+"1 selected" = "1 sélectionnée";
+"%lld selected" = "%lld sélectionnées";
+"Remove “%@”" = "Retirer « %@ »";
 "Search screenshots" = "Rechercher des captures";
 "Actions" = "Actions";
 "More actions" = "Plus d’actions";

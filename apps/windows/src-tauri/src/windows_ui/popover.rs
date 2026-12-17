@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use super::{hide_on_blur, POPOVER_LABEL};
 
@@ -74,4 +74,5 @@ pub fn toggle_popover_near_tray(app: &AppHandle, tray_rect: tauri::Rect) {
     let _ = window.set_position(PhysicalPosition::new(x.max(0.0), y.max(0.0)));
     let _ = window.show();
     let _ = window.set_focus();
+    let _ = app.emit_to(POPOVER_LABEL, "popover-shown", ());
 }

@@ -17,7 +17,7 @@ enum ShotBridge {
                         openSpotlight: @escaping () -> Void) -> ShotActions {
         ShotActions(
             open: { find($0, in: appState).map(appState.openScreenshot) },
-            copy: { find($0, in: appState).map(appState.copyToClipboard) },
+            copy: { shots in appState.copyToClipboard(shots.compactMap { find($0, in: appState) }) },
             reveal: { find($0, in: appState).map(appState.revealInFinder) },
             delete: { find($0, in: appState).map(appState.deleteScreenshot) },
             rename: { shot, newName in

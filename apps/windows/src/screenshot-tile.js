@@ -1,27 +1,35 @@
 import { invoke, el, svgIcon, ICONS, timeLabel, sourceLabel, thumbnailUrl } from "./shared.js";
 import { t } from "./i18n.js";
 import { enableFileDrag } from "./file-drag.js";
+import { tickButton } from "./tick-button.js";
 
 /**
  * One thumbnail tile in the popover grid: image + hover actions + inline
  * rename + metadata row. `renaming` is `{ id, setId }` so the caller (which
  * owns the grid's re-render loop) stays in control of when to redraw.
+ * `selection` is `{ ticks, copy }`: while screenshots are ticked, a click on a
+ * tile ticks it instead of opening it.
  */
-export function renderTile(shot, renaming) {
+export function renderTile(shot, renaming, { ticks, copy }) {
   const wrap = el("div");
 
   const tile = el("div", "tile");
+  tile.dataset.id = shot.id;
   enableFileDrag(tile, shot);
-  tile.addEventListener("click", () => invoke("open_screenshot", { path: shot.path }));
+  tile.addEventListener("click", (e) => {
+    if (e.ctrlKey || e.metaKey || ticks.count() > 0) ticks.toggle(shot.id);
+    else invoke("open_screenshot", { path: shot.path });
+  });
   thumbnailUrl(shot.path, 240).then((url) => {
     if (url) tile.appendChild(el("img")).src = url;
   });
 
   const scrim = el("div", "scrim");
-  scrim.appendChild(overlayButton(ICONS.copy, t("Copy"), () => invoke("copy_screenshot", { path: shot.path })));
+  scrim.appendChild(overlayButton(ICONS.copy, t("Copy"), () => copy([shot.path])));
   scrim.appendChild(overlayButton(ICONS.folder, t("Reveal"), () => invoke("reveal_screenshot", { path: shot.path })));
   scrim.appendChild(overlayButton(ICONS.trash, t("Delete"), () => deleteShot(shot)));
   tile.appendChild(scrim);
+  tile.appendChild(tickButton(() => ticks.toggle(shot.id)));
   wrap.appendChild(tile);
 
   wrap.appendChild(renderName(shot, renaming));

@@ -1,0 +1,99 @@
+/* Ticking several screenshots to copy them together: search and popover. */
+.tick {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+[data-id]:hover .tick,
+.ticking .tick,
+.tick:focus-visible {
+  opacity: 1;
+}
+
+.tick-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1.5px solid var(--muted);
+}
+
+.tick-circle .icon {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3.5;
+  color: var(--on-accent);
+  visibility: hidden;
+}
+
+.ticked .tick-circle {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ticked .tick-circle .icon {
+  visibility: visible;
+}
+
+.selection-bar {
+  display: flex;
+  align-items: center;
+  flex: none;
+  padding: 0 8px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.selection-bar[hidden] {
+  display: none;
+}
+
+.selection-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.selection-clear:hover {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.selection-count {
+  flex: 1;
+  padding-left: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.selection-copy {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.selection-copy:hover {
+  filter: brightness(1.12);
+}
+
+.selection-keys {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 400;
+}

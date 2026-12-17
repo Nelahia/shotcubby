@@ -16,8 +16,8 @@ pub fn open_settings_window(app: AppHandle) {
 }
 
 #[tauri::command]
-pub fn show_copy_toast(app: AppHandle) {
-    windows_ui::show_copy_toast(&app);
+pub fn show_copy_toast(app: AppHandle, count: usize) {
+    windows_ui::show_copy_toast(&app, count);
 }
 
 #[tauri::command]

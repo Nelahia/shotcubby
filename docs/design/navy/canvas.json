@@ -9,9 +9,10 @@
     "Popover.dc.html": { "x": 1320, "y": 0, "w": 380, "h": 480, "title": "Tray popover (dark)", "radius": 14 },
     "Spotlight.dc.html": { "x": 1780, "y": 0, "w": 760, "h": 460, "title": "Search panel (dark)", "radius": 14 },
     "SettingsMac.dc.html": { "x": 0, "y": 860, "w": 800, "h": 600, "title": "macOS Settings (dark)", "radius": 12 },
-    "Light.dc.html": { "x": 880, "y": 860, "w": 1260, "h": 1200, "title": "Light mode" }
+    "Light.dc.html": { "x": 880, "y": 860, "w": 1260, "h": 1200, "title": "Light mode" },
+    "Selection.dc.html": { "x": 0, "y": 2140, "w": 1260, "h": 1120, "title": "Several screenshots ticked" }
   },
-  "order": ["Main.dc.html", "Popover.dc.html", "Spotlight.dc.html", "SettingsMac.dc.html", "Light.dc.html"],
+  "order": ["Main.dc.html", "Popover.dc.html", "Spotlight.dc.html", "SettingsMac.dc.html", "Light.dc.html", "Selection.dc.html"],
   "notes": {},
   "designSystems": []
 }

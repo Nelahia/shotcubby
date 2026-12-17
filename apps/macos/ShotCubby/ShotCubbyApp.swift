@@ -27,9 +27,11 @@ struct ShotCubbyApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var statusItem: NSStatusItem?
     private var popover = NSPopover()
+    private let popoverTicks = ShotTicks()
     let appState = AppState()
     private var spotlight: SpotlightController?
     private var screenshotsObserver: AnyCancellable?
+    private var renameObserver: AnyCancellable?
     private var hotKey: GlobalHotKey?
     private var settingsWindow: NSWindow?
     /// Set only while the right-click menu is open, so it can be dismissed from elsewhere.
@@ -92,6 +94,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         popover.contentViewController = NSHostingController(
             rootView: PopoverHost(
                 appState: appState,
+                ticks: popoverTicks,
                 openSettings: { [weak self] in self?.showSettingsWindow() },
                 openSpotlight: { [weak self] in self?.openSpotlightFromPopover() }
             )
@@ -100,7 +103,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     /// A transient popover closes on outside clicks but not on Esc, and the key
     /// press never reaches its SwiftUI content reliably, so watch for it here.
-    /// A text field being edited (renaming a screenshot) keeps Esc for itself.
+    /// A text field being edited (renaming a screenshot) keeps Esc for itself, and
+    /// ticked screenshots are unticked before a second Esc closes the popover.
     func popoverDidShow(_ notification: Notification) {
         // Without being the key window the popover gets no key events at all —
         // Esc included — so the monitor below would never fire.
@@ -108,7 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         popoverKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, event.keyCode == UInt16(kVK_Escape) else { return event }
             if self.popover.contentViewController?.view.window?.firstResponder is NSText { return event }
-            self.popover.performClose(nil)
+            if self.popoverTicks.isEmpty { self.popover.performClose(nil) } else { self.popoverTicks.clear() }
             return nil
         }
     }
@@ -116,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     func popoverDidClose(_ notification: Notification) {
         if let popoverKeyMonitor { NSEvent.removeMonitor(popoverKeyMonitor) }
         popoverKeyMonitor = nil
+        popoverTicks.clear()
         focus.restoreIfStillActive()
     }
 
@@ -206,6 +211,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         screenshotsObserver = appState.$screenshots
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.spotlight?.refresh() }
+        renameObserver = appState.renamed.sink { [weak self] change in
+            self?.popoverTicks.rename(from: change.from, to: change.to)
+            self?.spotlight?.ticks.rename(from: change.from, to: change.to)
+        }
         registerHotKey()
         NotificationCenter.default.addObserver(
             forName: HotKeyPreferences.didChangeNotification,

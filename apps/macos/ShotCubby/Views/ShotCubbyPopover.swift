@@ -40,7 +40,7 @@ struct Shot: Identifiable, Hashable {
 
 struct ShotActions {
     var open: (Shot) -> Void
-    var copy: (Shot) -> Void
+    var copy: ([Shot]) -> Void
     var reveal: (Shot) -> Void
     var delete: (Shot) -> Void
     /// Second argument is the new base name, without extension.
@@ -58,11 +58,10 @@ struct ShotActions {
                      openSettings: @escaping () -> Void) -> ShotActions {
         ShotActions(
             open: { NSWorkspace.shared.open($0.url) },
-            copy: { shot in
-                guard let image = NSImage(contentsOf: shot.url) else { return }
+            copy: { shots in
                 let pb = NSPasteboard.general
                 pb.clearContents()
-                pb.writeObjects([image])
+                pb.writeObjects(ScreenshotPasteboard.objects(for: shots.map(\.url)))
             },
             reveal: { NSWorkspace.shared.activateFileViewerSelecting([$0.url]) },
             delete: { shot in
@@ -181,7 +180,14 @@ struct PopoverView: View {
     let accessFailure: FolderAccessFailure?
     let watchedFolder: URL
     let keepFolder: URL
+    @ObservedObject var ticks: ShotTicks
     let actions: ShotActions
+
+    /// A copy just made, confirmed for a moment at the bottom of the popover.
+    private struct Copied {
+        let id = UUID()
+        let count: Int
+    }
 
     enum Filter: String, CaseIterable, Identifiable {
         case all = "All", files = "Files", clipboard = "Clipboard"
@@ -197,6 +203,7 @@ struct PopoverView: View {
 
     @State private var filter: Filter = .all
     @State private var renaming: URL?
+    @State private var copied: Copied?
     @Environment(\.colorScheme) private var scheme
     private var t: Theme { .resolve(scheme) }
 
@@ -219,9 +226,15 @@ struct PopoverView: View {
             }
             content
             Rectangle().fill(t.line).frame(height: 1)
-            footer
+            bottom.frame(height: 42)
         }
         .frame(width: 360)
+        .onChange(of: shots.map(\.id)) { _, ids in ticks.keepOnly(ids) }
+        .task(id: copied?.id) {
+            guard copied != nil else { return }
+            try? await Task.sleep(for: .milliseconds(1600))
+            if !Task.isCancelled { copied = nil }
+        }
         .background(t.bg)
         .foregroundStyle(t.ink)
         .font(.system(size: 13))
@@ -307,7 +320,9 @@ struct PopoverView: View {
                                 .padding(.top, 12).padding(.bottom, 8)
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 10) {
                                 ForEach(group.shots) { shot in
-                                    ShotTile(shot: shot, renaming: $renaming, actions: actions)
+                                    ShotTile(shot: shot, renaming: $renaming, ticks: ticks, actions: actions) {
+                                        copy(ticks.isEmpty ? [shot] : ticks.ticked(in: shots))
+                                    }
                                 }
                             }
                         }
@@ -327,6 +342,29 @@ struct PopoverView: View {
     }
 
     // MARK: Footer
+
+    @ViewBuilder private var bottom: some View {
+        if !ticks.isEmpty {
+            SelectionBar(
+                count: ticks.count,
+                keys: "⌘C",
+                // A name being edited keeps ⌘C for its own text.
+                shortcut: renaming == nil ? KeyboardShortcut("c", modifiers: .command) : nil,
+                clear: ticks.clear,
+                copy: { copy(ticks.ticked(in: shots)) }
+            )
+        } else if let copied {
+            CopiedStatus(count: copied.count)
+        } else {
+            footer
+        }
+    }
+
+    private func copy(_ shots: [Shot]) {
+        actions.copy(shots)
+        ticks.clear()
+        copied = Copied(count: shots.count)
+    }
 
     private var footer: some View {
         HStack {
@@ -352,7 +390,9 @@ struct PopoverView: View {
 private struct ShotTile: View {
     let shot: Shot
     @Binding var renaming: URL?
+    @ObservedObject var ticks: ShotTicks
     let actions: ShotActions
+    let copy: () -> Void
 
     @State private var hovering = false
     @State private var draft = ""
@@ -366,21 +406,35 @@ private struct ShotTile: View {
         VStack(alignment: .leading, spacing: 4) {
             Thumbnail(url: shot.url)
                 .overlay {
-                    if hovering && !isRenaming {
+                    if hovering && !isRenaming && ticks.isEmpty {
                         ZStack {
                             RoundedRectangle(cornerRadius: 8, style: .continuous).fill(.black.opacity(0.55))
                             RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(t.accent, lineWidth: 1.5)
                             HStack(spacing: 4) {
-                                OverlayButton(symbol: "doc.on.doc", label: "Copy") { actions.copy(shot) }
+                                OverlayButton(symbol: "doc.on.doc", label: "Copy", action: copy)
                                 OverlayButton(symbol: "folder", label: "Reveal in Finder") { actions.reveal(shot) }
                                 OverlayButton(symbol: "trash", label: "Delete") { actions.delete(shot) }
                             }
                         }
                         .transition(.opacity)
                     }
+                    if ticks.contains(shot) {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(t.accent, lineWidth: 2.5)
+                    }
+                }
+                .overlay(alignment: .topLeading) {
+                    if (hovering && !isRenaming) || !ticks.isEmpty {
+                        TickButton(ticked: ticks.contains(shot), onPicture: true) { ticks.toggle(shot) }
+                    }
                 }
                 .contentShape(Rectangle())
-                .onTapGesture { actions.open(shot) }
+                .onTapGesture {
+                    if !ticks.isEmpty || NSEvent.modifierFlags.contains(.command) {
+                        ticks.toggle(shot)
+                    } else {
+                        actions.open(shot)
+                    }
+                }
                 .shotDrag(shot)
 
             if isRenaming {
@@ -420,12 +474,16 @@ private struct ShotTile: View {
             withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
         }
         .contextMenu {
-            Button("Open") { actions.open(shot) }
-            Button("Rename", action: beginRename)
-            Button("Copy") { actions.copy(shot) }
-            Button("Reveal in Finder") { actions.reveal(shot) }
-            Divider()
-            Button("Move to Trash", role: .destructive) { actions.delete(shot) }
+            if ticks.isEmpty {
+                Button("Open") { actions.open(shot) }
+                Button("Rename", action: beginRename)
+                Button("Copy", action: copy)
+                Button("Reveal in Finder") { actions.reveal(shot) }
+                Divider()
+                Button("Move to Trash", role: .destructive) { actions.delete(shot) }
+            } else {
+                Button("Copy", action: copy)
+            }
         }
     }
 
@@ -719,7 +777,7 @@ private struct KeyHint: View {
     }
     return PopoverView(shots: sample, accessFailure: nil,
                        watchedFolder: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop"),
-                       keepFolder: folder,
+                       keepFolder: folder, ticks: ShotTicks(),
                        actions: .live(chooseFolder: {}, openSettings: {}))
 }
 
@@ -727,7 +785,7 @@ private struct KeyHint: View {
     let folder = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("ShotCubby")
     return PopoverView(shots: [], accessFailure: .protectedFolder,
                        watchedFolder: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop"),
-                       keepFolder: folder,
+                       keepFolder: folder, ticks: ShotTicks(),
                        actions: .live(chooseFolder: {}, openSettings: {}))
 }
 
@@ -736,6 +794,6 @@ private struct KeyHint: View {
     return PopoverView(shots: [], accessFailure: .cloudProvider(name: "OneDrive"),
                        watchedFolder: URL(fileURLWithPath: NSHomeDirectory())
                            .appendingPathComponent("Library/CloudStorage/OneDrive-Example/Desktop"),
-                       keepFolder: folder,
+                       keepFolder: folder, ticks: ShotTicks(),
                        actions: .live(chooseFolder: {}, openSettings: {}))
 }

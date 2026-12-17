@@ -5,7 +5,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWi
 
 use super::COPY_TOAST_LABEL;
 
-const COPY_TOAST_SIZE: (f64, f64) = (116.0, 36.0);
+/// Wide enough for the longest text ("60 screenshots copied"); the pill inside
+/// is only as wide as its own.
+const COPY_TOAST_SIZE: (f64, f64) = (200.0, 36.0);
 const COPY_TOAST_MARGIN: f64 = 20.0;
 const COPY_TOAST_DURATION: Duration = Duration::from_millis(1300);
 
@@ -39,8 +41,9 @@ pub fn ensure_copy_toast(app: &AppHandle) -> WebviewWindow {
 /// Shows a small "Copied" confirmation centered near the top of the monitor
 /// under the cursor, auto-dismissing it shortly after. Mirrors `show_toast`:
 /// a newer copy arriving before the dismiss just restarts the timer
-/// (generation counter) instead of stacking dismiss threads.
-pub fn show_copy_toast(app: &AppHandle) {
+/// (generation counter) instead of stacking dismiss threads. `count` is how
+/// many screenshots were copied.
+pub fn show_copy_toast(app: &AppHandle, count: usize) {
     let window = ensure_copy_toast(app);
 
     let monitor = app
@@ -59,7 +62,7 @@ pub fn show_copy_toast(app: &AppHandle) {
         let _ = window.set_position(PhysicalPosition::new(x, y));
     }
 
-    let _ = window.emit_to(COPY_TOAST_LABEL, "copy-toast-show", ());
+    let _ = window.emit_to(COPY_TOAST_LABEL, "copy-toast-show", count);
     let _ = window.show();
 
     let generation = GENERATION.fetch_add(1, Ordering::SeqCst) + 1;

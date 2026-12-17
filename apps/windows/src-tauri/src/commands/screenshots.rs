@@ -34,12 +34,17 @@ pub fn reveal_screenshot(app: AppHandle, path: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Only files the app lists are accepted, whatever paths the page sends.
 #[tauri::command]
-pub fn copy_screenshot(state: State<'_, AppStateInner>, path: String) -> Result<(), String> {
-    state
-        .clipboard
-        .copy_image_to_clipboard(std::path::Path::new(&path))
-        .map_err(|e| e.to_string())
+pub fn copy_screenshots(state: State<'_, AppStateInner>, paths: Vec<std::path::PathBuf>) -> Result<(), String> {
+    let all_known = {
+        let screenshots = state.screenshots.lock().unwrap();
+        paths.iter().all(|path| screenshots.iter().any(|s| s.path == *path))
+    };
+    if !all_known {
+        return Err(tr("Unknown screenshot"));
+    }
+    state.clipboard.copy(&paths)
 }
 
 #[tauri::command]

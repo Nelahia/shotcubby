@@ -18,11 +18,13 @@
 //
 //  Keys inside the panel:
 //      ↑ ↓      move selection          ↩       preview in default app and close
-//      ⌘C       copy image and close    ⌘R      open folder (Finder) and close
-//      ⌘E       rename                  esc     cancel rename, else clear search, else close
+//      ⇧↑ ⇧↓    tick and move           ⌘C      copy the ticked ones, or the selected one, and close
+//      ⌘R       open folder (Finder) and close
+//      ⌘E       rename                  esc     cancel rename, else clear search, else untick, else close
 //      ⌘⌫       move to Trash           ⌘,      open Settings
 //      ⌘K       open the Actions menu (↑↓ to move, ↩ to run, esc to close the menu only)
 //      Right-click an item for a context menu with its available actions.
+//      While screenshots are ticked, what acts on a single one is off.
 //
 
 import SwiftUI
@@ -95,6 +97,9 @@ final class SpotlightModel: ObservableObject {
     @Published var renameDraft = ""
     @Published var showActions = false
     @Published var actionIndex = 0
+    /// They stay ticked from one search to the next, so several can be gathered
+    /// from different searches.
+    let ticks = ShotTicks()
 
     var results: [Shot] {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -110,6 +115,19 @@ final class SpotlightModel: ObservableObject {
         guard !list.isEmpty else { return }
         let current = list.firstIndex { $0.id == selection } ?? 0
         selection = list[max(0, min(list.count - 1, current + delta))].id
+    }
+
+    /// What Copy takes: the ticked screenshots, or the selected one.
+    var toCopy: [Shot] {
+        ticks.isEmpty ? [selected].compactMap { $0 } : ticks.ticked(in: shots)
+    }
+
+    /// Shift + arrow: ticks the current row and the one it moves to.
+    func extend(_ delta: Int) {
+        guard let from = selected else { return }
+        move(delta)
+        ticks.add(from.id)
+        if let selection { ticks.add(selection) }
     }
 
     func remove(_ shot: Shot) {
@@ -179,6 +197,7 @@ final class SpotlightController {
 
         let root = SpotlightView(
             model: model,
+            ticks: model.ticks,
             onOpen: { [weak self] in self?.previewSelected() },
             menuActions: menuActions
         )
@@ -197,6 +216,7 @@ final class SpotlightController {
     }
 
     var isVisible: Bool { panel.isVisible }
+    var ticks: ShotTicks { model.ticks }
 
     func toggle() { isVisible ? hide() : show() }
 
@@ -209,12 +229,14 @@ final class SpotlightController {
         if !model.results.contains(where: { $0.url == model.selection }) {
             model.selection = model.results.first?.url
         }
+        model.ticks.keepOnly(model.shots.map(\.id))
     }
 
     func show() {
         shownAt = Date()
         model.shots = provider()
         model.query = ""
+        model.ticks.clear()
         model.selection = model.results.first?.id
         model.showCount += 1
 
@@ -251,12 +273,13 @@ final class SpotlightController {
     }
 
     private func copySelected() {
-        guard let shot = model.selected else { return }
-        actions.copy(shot)
+        let shots = model.toCopy
+        guard !shots.isEmpty else { return }
+        actions.copy(shots)
         // Close at once: the only confirmation is the toast, a separate
         // window at the top of the screen that outlives the panel.
         hide()
-        CopyToast.shared.show()
+        CopyToast.shared.show(count: shots.count)
     }
 
     private func previewSelected() {
@@ -277,8 +300,15 @@ final class SpotlightController {
         model.remove(shot)
     }
 
+    /// The search text goes first, so the ticks survive a new search.
     private func closeOrClearSearch() {
-        if model.query.isEmpty { hide() } else { model.query = "" }
+        if !model.query.isEmpty {
+            model.query = ""
+        } else if !model.ticks.isEmpty {
+            model.ticks.clear()
+        } else {
+            hide()
+        }
     }
 
     private func commitRename() {
@@ -324,10 +354,10 @@ final class SpotlightController {
         }
 
         switch Int(event.keyCode) {
-        case kVK_DownArrow:
-            model.move(1); return true
-        case kVK_UpArrow:
-            model.move(-1); return true
+        case kVK_DownArrow, kVK_UpArrow:
+            let delta = Int(event.keyCode) == kVK_DownArrow ? 1 : -1
+            if event.modifierFlags.contains(.shift) { model.extend(delta) } else { model.move(delta) }
+            return true
         case kVK_Escape:
             closeOrClearSearch(); return true
         default:
@@ -341,6 +371,7 @@ final class SpotlightController {
     }
 
     private func run(_ command: SpotlightCommand) {
+        if command.isSingleOnly && !model.ticks.isEmpty { return }
         switch command {
         case .preview: previewSelected()
         case .copy: copySelected()
@@ -368,11 +399,14 @@ private final class CopyToast {
     private var panel: NSPanel?
     private var dismissToken = 0
 
-    private static let size = NSSize(width: 150, height: 44)
+    /// Wide enough for the longest text; the pill inside is only as wide as its own.
+    private static let size = NSSize(width: 240, height: 44)
     private static let topMargin: CGFloat = 24
 
-    func show() {
+    func show(count: Int) {
         let panel = ensurePanel()
+        panel.contentView = NSHostingView(rootView: CopyToastView(count: count))
+        panel.invalidateShadow()
 
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
@@ -418,23 +452,26 @@ private final class CopyToast {
         newPanel.hidesOnDeactivate = false
         newPanel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         newPanel.ignoresMouseEvents = true
-        newPanel.contentView = NSHostingView(rootView: CopyToastView())
         panel = newPanel
         return newPanel
     }
 }
 
 private struct CopyToastView: View {
+    let count: Int
+
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "checkmark").font(.system(size: 12, weight: .bold))
-            Text("Copied").font(.system(size: 13, weight: .medium))
+            Text(ScreenshotPasteboard.copiedLabel(count)).font(.system(size: 13, weight: .medium))
         }
         .foregroundStyle(.white)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.horizontal, 18)
+        .frame(maxHeight: .infinity)
         .background(Theme.logoPrimary, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.14)))
         .padding(4)
+        .frame(maxWidth: .infinity)
     }
 }
 
@@ -446,6 +483,7 @@ private func spotMono(_ size: CGFloat) -> Font {
 
 struct SpotlightView: View {
     @ObservedObject var model: SpotlightModel
+    @ObservedObject var ticks: ShotTicks
     let onOpen: () -> Void
     let menuActions: [SpotlightAction]
 
@@ -467,7 +505,11 @@ struct SpotlightView: View {
                     preview
                 }
             }
-            SpotlightFooter(primary: Array(menuActions.prefix(2)), showActions: $model.showActions)
+            if ticks.isEmpty {
+                SpotlightFooter(primary: Array(menuActions.prefix(2)), showActions: $model.showActions)
+            } else {
+                selectionBar
+            }
         }
         .frame(width: 720, height: 460)
         .background(t.bg)
@@ -484,6 +526,24 @@ struct SpotlightView: View {
         }
         .onAppear { searchFocused = true }
         .onChange(of: model.showCount) { _, _ in searchFocused = true }
+    }
+
+    private var selectionBar: some View {
+        SelectionBar(
+            count: ticks.count,
+            keys: SpotlightShortcuts.display(.copy),
+            clear: ticks.clear,
+            copy: { menuActions.first { $0.command == .copy }?.run() }
+        )
+        .frame(height: 40)
+        .overlay(alignment: .top) { Rectangle().fill(t.line).frame(height: 1) }
+    }
+
+    private func toggle(_ shot: Shot) {
+        model.renaming = nil
+        model.showActions = false
+        model.selection = shot.id
+        ticks.toggle(shot)
     }
 
     private func searchRow(count: Int) -> some View {
@@ -511,13 +571,32 @@ struct SpotlightView: View {
                 LazyVStack(spacing: 2) {
                     ForEach(results) { shot in
                         SpotlightRow(shot: shot, selected: shot.id == model.selection,
-                                     renaming: $model.renaming, draft: $model.renameDraft)
+                                     ticked: ticks.contains(shot), ticking: !ticks.isEmpty,
+                                     renaming: $model.renaming, draft: $model.renameDraft,
+                                     onTick: { toggle(shot) })
                             .id(shot.id)
                             .shotDrag(shot)
-                            .onTapGesture(count: 2) { model.renaming = nil; model.selection = shot.id; onOpen() }
-                            .onTapGesture { model.renaming = nil; model.selection = shot.id }
+                            .onTapGesture(count: 2) {
+                                guard ticks.isEmpty else { return }
+                                model.renaming = nil
+                                model.selection = shot.id
+                                onOpen()
+                            }
+                            .onTapGesture {
+                                if ticks.isEmpty {
+                                    model.renaming = nil
+                                    model.selection = shot.id
+                                } else {
+                                    toggle(shot)
+                                }
+                            }
+                            // Not read from the key state in the tap above: that tap waits for
+                            // a possible double click, and ⌘ may be released by then.
+                            .highPriorityGesture(
+                                TapGesture().modifiers(.command).onEnded { _ in toggle(shot) }
+                            )
                             .contextMenu {
-                                ForEach(menuActions.filter { $0.title != "Settings" }) { action in
+                                ForEach(contextActions) { action in
                                     Button(role: action.destructive ? .destructive : nil) {
                                         model.selection = shot.id
                                         action.run()
@@ -536,6 +615,10 @@ struct SpotlightView: View {
         }
     }
 
+    private var contextActions: [SpotlightAction] {
+        menuActions.filter { $0.command != .settings && (ticks.isEmpty || !$0.command.isSingleOnly) }
+    }
+
     @ViewBuilder private var preview: some View {
         if let shot = model.selected {
             VStack(alignment: .leading, spacing: 12) {
@@ -548,6 +631,9 @@ struct SpotlightView: View {
                     Text("\(shot.date.formatted(date: .abbreviated, time: .shortened)) · \(shot.source == .clipboard ? tr("from clipboard") : tr("file"))")
                         .font(.system(size: 12))
                         .foregroundStyle(t.muted)
+                }
+                if !ticks.isEmpty {
+                    TickedStrip(shots: ticks.ticked(in: model.shots), remove: ticks.toggle)
                 }
             }
             .padding(16)
@@ -609,6 +695,11 @@ private struct SpotlightFooter: View {
                 }
                 .foregroundStyle(t.muted)
             }
+            HStack(spacing: 6) {
+                KeyCap("⇧↓")
+                Text("Select")
+            }
+            .foregroundStyle(t.muted)
             Spacer()
             Button { showActions.toggle() } label: {
                 HStack(spacing: 8) {
@@ -695,8 +786,12 @@ private struct KeyCap: View {
 private struct SpotlightRow: View {
     let shot: Shot
     let selected: Bool
+    let ticked: Bool
+    let ticking: Bool
     @Binding var renaming: URL?
     @Binding var draft: String
+    let onTick: () -> Void
+    @State private var hovering = false
     @FocusState private var fieldFocused: Bool
     @Environment(\.colorScheme) private var scheme
 
@@ -725,8 +820,11 @@ private struct SpotlightRow: View {
                     .foregroundStyle(t.muted)
             }
             Spacer(minLength: 0)
+            TickButton(ticked: ticked, action: onTick)
+                .opacity(hovering || ticking ? 1 : 0)
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
+        .onHover { hovering = $0 }
         .background(selected ? t.accent.opacity(0.2) : .clear,
                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
@@ -739,7 +837,8 @@ private struct SpotlightRow: View {
 
 // MARK: - Image loading
 
-private struct SpotlightImage: View {
+/// Also used by `TickedStrip`.
+struct SpotlightImage: View {
     let url: URL
     let maxPoints: CGFloat
     var fill = false

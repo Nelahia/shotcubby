@@ -25,6 +25,10 @@ enum SpotlightCommand: String, CaseIterable, Identifiable {
 
     var isDestructive: Bool { self == .trash }
 
+    /// Acts on the highlighted screenshot alone, so it is off while several are
+    /// ticked: which ones it would act on is not clear.
+    var isSingleOnly: Bool { self != .copy && self != .settings }
+
     /// Draw a separator line above this row in the Actions menu.
     var hasSeparatorBefore: Bool { self == .settings }
 

@@ -4,8 +4,9 @@ import { el } from "./shared.js";
  * Right-click menu for a result row: same look as the footer's Actions
  * menu (reuses its CSS classes) but anchored at the cursor via `show(x, y)`
  * instead of pinned to the footer corner. Mouse-only — no keyboard nav.
+ * `getItems` is read each time it opens: what applies depends on the ticks.
  */
-export function createContextMenu(container, itemActions) {
+export function createContextMenu(container, getItems) {
   const menuEl = el("div", "actions-menu context");
   menuEl.hidden = true;
   container.appendChild(menuEl);
@@ -14,7 +15,7 @@ export function createContextMenu(container, itemActions) {
 
   function renderMenu() {
     menuEl.textContent = "";
-    for (const item of itemActions) {
+    for (const item of getItems()) {
       const classes = ["actions-menu-item", item.destructive && "destructive"].filter(Boolean).join(" ");
       const row = el("button", classes);
       row.appendChild(el("span", "", item.label));
