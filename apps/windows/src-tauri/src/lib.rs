@@ -37,7 +37,7 @@ pub fn run() {
             commands::open_screenshot,
             commands::start_file_drag,
             commands::reveal_screenshot,
-            commands::copy_screenshot,
+            commands::copy_screenshots,
             commands::delete_screenshot,
             commands::rename_screenshot,
             commands::choose_custom_folder,

@@ -1,21 +1,19 @@
 import { el, relativeLabel, thumbnailUrl } from "./shared.js";
 import { enableFileDrag } from "./file-drag.js";
+import { tickButton } from "./tick-button.js";
 
 /**
  * One result row in the Spotlight list: thumbnail + name (or an inline
- * rename field) + relative time. `callbacks` is `{ onSelect, onOpen,
- * onCommitRename, onCancelRename, onContextMenu }`, all called with no
- * extra bookkeeping — the caller owns `render()`.
+ * rename field) + relative time + tick box. `callbacks` is `{ onClick, onTick,
+ * onSelect, onOpen, onCommitRename, onCancelRename, onContextMenu }`, all called
+ * with no extra bookkeeping — the caller owns `render()`.
  */
 export function renderRow(shot, isSelected, isRenaming, callbacks) {
   const row = el("div", isSelected ? "row selected" : "row");
   row.dataset.id = shot.id;
   if (!isRenaming) enableFileDrag(row, shot);
-  row.addEventListener("click", () => callbacks.onSelect(shot));
-  row.addEventListener("dblclick", () => {
-    callbacks.onSelect(shot);
-    callbacks.onOpen();
-  });
+  row.addEventListener("click", (e) => callbacks.onClick(shot, e.ctrlKey || e.metaKey));
+  row.addEventListener("dblclick", (e) => callbacks.onOpen(e.ctrlKey || e.metaKey));
   row.addEventListener("contextmenu", (e) => {
     e.preventDefault();
     callbacks.onSelect(shot);
@@ -50,5 +48,6 @@ export function renderRow(shot, isSelected, isRenaming, callbacks) {
   }
   meta.appendChild(el("div", "when", relativeLabel(shot.created_at)));
   row.appendChild(meta);
+  row.appendChild(tickButton(() => callbacks.onTick(shot)));
   return row;
 }

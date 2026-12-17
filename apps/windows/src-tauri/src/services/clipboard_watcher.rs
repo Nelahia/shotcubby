@@ -77,9 +77,35 @@ impl ClipboardWatcher {
         });
     }
 
-    /// Writes a vault image to the clipboard (the Copy action), pausing the
-    /// watcher first so this write isn't mistaken for a new capture.
-    pub fn copy_image_to_clipboard(&self, path: &Path) -> Result<(), String> {
+    /// The Copy action. One screenshot is copied as a picture, so it can be
+    /// pasted into an image editor. The clipboard holds a single picture, so
+    /// several are copied as files, the way Explorer does it.
+    pub fn copy(&self, paths: &[PathBuf]) -> Result<(), String> {
+        match paths {
+            [] => Ok(()),
+            [path] => self.copy_image(path),
+            _ => self.copy_files(paths),
+        }
+    }
+
+    fn copy_files(&self, paths: &[PathBuf]) -> Result<(), String> {
+        // A missing file would be left out without a word, and the count the
+        // user is told would be wrong.
+        if let Some(missing) = paths.iter().find(|path| !path.exists()) {
+            return Err(format!("{} is missing", missing.display()));
+        }
+
+        self.pause_temporarily();
+
+        let mut clipboard = arboard::Clipboard::new().map_err(|e| e.to_string())?;
+        // Unlike an image, a file list is added to what is already there: a picture
+        // copied before would stay, and be pasted instead of the files.
+        clipboard.clear().map_err(|e| e.to_string())?;
+        clipboard.set().file_list(paths).map_err(|e| e.to_string())
+    }
+
+    /// Pauses the watcher first so this write isn't mistaken for a new capture.
+    fn copy_image(&self, path: &Path) -> Result<(), String> {
         let image = image::open(path).map_err(|e| e.to_string())?.to_rgba8();
         let width = image.width() as usize;
         let height = image.height() as usize;
@@ -134,4 +160,47 @@ fn try_save_clipboard_image(clipboard: &mut arboard::Clipboard) -> Option<PathBu
 
     buffer.save(&destination).ok()?;
     Some(destination)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::core::PCWSTR;
+    use windows::Win32::System::StationsAndDesktops::{CreateWindowStationW, SetProcessWindowStation};
+
+    /// A window station has its own clipboard: the tests never touch the one of
+    /// the person running them.
+    fn use_private_clipboard() {
+        const WINSTA_ALL_ACCESS: u32 = 0x37F;
+        unsafe {
+            let station = CreateWindowStationW(PCWSTR::null(), 0, WINSTA_ALL_ACCESS, None).unwrap();
+            SetProcessWindowStation(station).unwrap();
+        }
+    }
+
+    #[test]
+    fn several_screenshots_are_copied_as_files_and_one_as_a_picture() {
+        use_private_clipboard();
+        let dir = std::env::temp_dir().join(format!("shotcubby-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let paths = ["one.png", "two (clipboard).png", "trois é.png"].map(|name| dir.join(name));
+        for path in &paths {
+            image::RgbaImage::new(4, 4).save(path).unwrap();
+        }
+        let watcher = ClipboardWatcher::new(|_| {});
+        let files = || arboard::Clipboard::new().unwrap().get().file_list();
+
+        watcher.copy(&paths[..1]).unwrap();
+        assert!(clipboard_has_image());
+        assert!(files().is_err());
+
+        watcher.copy(&paths).unwrap();
+        assert_eq!(files().unwrap(), paths);
+        assert!(!clipboard_has_image(), "the picture copied before must be gone");
+
+        assert!(watcher.copy(&[paths[0].clone(), dir.join("gone.png")]).is_err());
+        assert_eq!(files().unwrap(), paths, "a failed copy leaves the clipboard as it was");
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

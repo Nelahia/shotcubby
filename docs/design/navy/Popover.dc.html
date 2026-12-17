@@ -43,6 +43,10 @@ body{margin:0}
 <div style="position: absolute; left: 10%; top: 16%; width: {{tile.w1}}; height: 9%; border-radius: 3px; background: {{tile.bar}}"></div>
 <div style="position: absolute; left: 10%; top: 32%; width: {{tile.w2}}; height: 7%; border-radius: 3px; background: {{tile.bar2}}"></div>
 <div style="position: absolute; left: 10%; top: 50%; width: {{tile.w3}}; height: 30%; border-radius: 4px; background: {{tile.bar2}}"></div>
+<sc-if value="{{ticking}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; border-radius: 9px; box-shadow: inset 0 0 0 2px {{tile.ring}}"></div>
+<span style="position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 99px; display: flex; align-items: center; justify-content: center; background: {{tile.tickBg}}; border: 1.5px solid {{tile.tickLine}}"><sc-if value="{{tile.ticked}}" hint-placeholder-val="{{false}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="{{t.bg}}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if></span>
+</sc-if>
 <sc-if value="{{tile.clip}}" hint-placeholder-val="{{false}}">
 <span style="position: absolute; right: 5px; top: 5px; font-size: 10px; padding: 1px 6px; border-radius: 99px; background: {{tile.badge}}; color: {{tile.muted}}">Clipboard</span>
 </sc-if>
@@ -60,6 +64,10 @@ body{margin:0}
 <div style="position: absolute; left: 10%; top: 16%; width: {{tile.w1}}; height: 9%; border-radius: 3px; background: {{tile.bar}}"></div>
 <div style="position: absolute; left: 10%; top: 32%; width: {{tile.w2}}; height: 7%; border-radius: 3px; background: {{tile.bar2}}"></div>
 <div style="position: absolute; left: 10%; top: 50%; width: {{tile.w3}}; height: 30%; border-radius: 4px; background: {{tile.bar2}}"></div>
+<sc-if value="{{ticking}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; border-radius: 9px; box-shadow: inset 0 0 0 2px {{tile.ring}}"></div>
+<span style="position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 99px; display: flex; align-items: center; justify-content: center; background: {{tile.tickBg}}; border: 1.5px solid {{tile.tickLine}}"><sc-if value="{{tile.ticked}}" hint-placeholder-val="{{false}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="{{t.bg}}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if></span>
+</sc-if>
 </div>
 <div style="font-size: 12px; font-weight: 600; color: {{tile.ink}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{tile.name}}</div>
 <div style="font-size: 11px; color: {{tile.muted}}">{{tile.time}}</div>
@@ -68,6 +76,16 @@ body{margin:0}
 </div>
 </div>
 
+<sc-if value="{{ticking}}" hint-placeholder-val="{{false}}">
+<div style="height: 49px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-top: 1px solid {{t.line}}; background: {{t.surface}}">
+<button aria-label="Cancel" style="width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: {{t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+</button>
+<span style="flex: 1; font-size: 13px; font-weight: 500; color: {{t.ink}}">3 selected</span>
+<button style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: {{t.accent}}; color: {{t.bg}}; font: inherit; font-size: 13px; font-weight: 600"><span>Copy</span><span style="font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11px">Ctrl C</span></button>
+</div>
+</sc-if>
+<sc-if value="{{idle}}" hint-placeholder-val="{{true}}">
 <div style="display: flex; align-items: center; padding: 8px 12px; border-top: 1px solid {{t.line}}">
 <button style="display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: {{t.ink}}; font: inherit; font-size: 12.5px">
 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -77,30 +95,35 @@ body{margin:0}
 <span style="flex: 1"></span>
 <button style="height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: {{t.muted}}; font: inherit; font-size: 12.5px">Quit</button>
 </div>
+</sc-if>
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":380,"height":480}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"state":{"editor":"enum","options":["idle","ticking"],"default":"idle"},"$preview":{"width":380,"height":480}}'>
 class Component extends DCLogic {
 renderVals() {
 const light = this.props.mode === 'light';
+const ticking = this.props.state === 'ticking';
 const t = light
-? { bg: '#DCE3EF', surface: '#F3F6FB', raised: '#C7D1E3', strong: '#98A9C4', muted: '#536684', ink: '#111522', line: 'rgba(17,21,34,0.14)' }
-: { bg: '#111522', surface: '#1E263B', raised: '#303D59', strong: '#536684', muted: '#98A9C4', ink: '#DCE3EF', line: 'rgba(152,169,196,0.18)' };
-const tile = (name, time, clip, w1, w2, w3, flip) => ({
-name, time, clip, w1, w2, w3,
+? { bg: '#DCE3EF', surface: '#F3F6FB', raised: '#C7D1E3', strong: '#98A9C4', muted: '#536684', ink: '#111522', accent: '#303D59', line: 'rgba(17,21,34,0.14)' }
+: { bg: '#111522', surface: '#1E263B', raised: '#303D59', strong: '#536684', muted: '#98A9C4', ink: '#DCE3EF', accent: '#98A9C4', line: 'rgba(152,169,196,0.18)' };
+const tile = (name, time, clip, w1, w2, w3, flip, ticked) => ({
+name, ticked,
+ring: ticked ? t.accent : 'transparent',
+tickBg: ticked ? t.accent : 'rgba(0,0,0,0.45)', tickLine: ticked ? t.accent : '#FFFFFF',
+ time, clip, w1, w2, w3,
 bg: flip ? 'linear-gradient(135deg, ' + t.raised + ', ' + t.surface + ')' : 'linear-gradient(135deg, ' + t.surface + ', ' + t.raised + ')',
 bar: t.strong, bar2: t.line, line: t.line, badge: t.bg, ink: t.ink, muted: t.muted
 });
 return {
-t,
+t, ticking, idle: !ticking,
 today: [
-tile('Pricing page', '2 min ago', false, '52%', '70%', '48%', false),
-tile('Invoice March', '1 hr ago', true, '40%', '58%', '62%', true),
+tile('Pricing page', '2 min ago', false, '52%', '70%', '48%', false, true),
+tile('Invoice March', '1 hr ago', true, '40%', '58%', '62%', true, true),
 tile('Keys settings', '3 hr ago', false, '60%', '44%', '36%', false)
 ],
 yesterday: [
-tile('Dashboard', 'yesterday', false, '46%', '66%', '56%', true),
+tile('Dashboard', 'yesterday', false, '46%', '66%', '56%', true, true),
 tile('Release notes', 'yesterday', false, '58%', '50%', '40%', false),
 tile('Error dialog', 'yesterday', true, '36%', '62%', '50%', true)
 ]

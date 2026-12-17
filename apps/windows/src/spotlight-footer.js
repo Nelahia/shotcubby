@@ -2,7 +2,7 @@ import { el } from "./shared.js";
 import { t } from "./i18n.js";
 
 /**
- * The Spotlight footer: Copy/Preview shown inline as a legend, everything
+ * The Spotlight footer: Preview/Copy/Select shown inline as a legend, everything
  * else behind an "Actions" button that opens a small menu drawn above it.
  * Mirrors the Mac app's SpotlightFooter/SpotlightActionsMenu — one key cap
  * per shortcut combo instead of one cap per key.
@@ -11,6 +11,7 @@ export function createSpotlightFooter(container, actions) {
   const primary = [
     { keys: "↩", label: t("Preview"), run: actions.preview },
     { keys: "Ctrl C", label: t("Copy"), run: actions.copy },
+    { keys: t("Shift ↓"), label: t("Select"), run: actions.extend },
   ];
   const menuItems = [
     { keys: "Ctrl E", label: t("Rename"), run: actions.rename },

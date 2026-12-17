@@ -3,6 +3,9 @@ import Combine
 
 final class AppState: ObservableObject {
     @Published private(set) var screenshots: [ScreenshotItem] = []
+    /// Sent just before a rename reaches `screenshots`: the file is what
+    /// identifies a screenshot, so whoever remembers one must follow it.
+    let renamed = PassthroughSubject<(from: URL, to: URL), Never>()
     /// `nil` once the folder is readable. Holding the reason rather than a
     /// Bool is what lets the card name the right pane of System Settings.
     @Published private(set) var accessFailure: FolderAccessFailure?
@@ -145,6 +148,7 @@ final class AppState: ObservableObject {
 
         guard let newURL = storage.rename(item.url, to: sanitized) else { return }
         guard let index = screenshots.firstIndex(where: { $0.id == item.id }) else { return }
+        renamed.send((from: item.url, to: newURL))
         screenshots[index] = ScreenshotItem(url: newURL)
     }
 
@@ -156,11 +160,12 @@ final class AppState: ObservableObject {
         NSWorkspace.shared.open(item.url)
     }
 
-    func copyToClipboard(_ item: ScreenshotItem) {
-        guard let image = NSImage(contentsOf: item.url) else { return }
+    func copyToClipboard(_ items: [ScreenshotItem]) {
+        let objects = ScreenshotPasteboard.objects(for: items.map(\.url))
+        guard !objects.isEmpty else { return }
         clipboardWatcher.pauseTemporarily()
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([image])
+        NSPasteboard.general.writeObjects(objects)
     }
 
     func openVaultFolder() {

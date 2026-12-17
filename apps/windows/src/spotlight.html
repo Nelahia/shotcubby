@@ -4,11 +4,13 @@
     <meta charset="utf-8" />
     <title>ShotCubby Search</title>
     <link rel="stylesheet" href="shared.css" />
+    <link rel="stylesheet" href="selection.css" />
     <style>
       /* [hidden] must win over the flex rules below it, which otherwise
          outrank the UA stylesheet's [hidden]{display:none} by specificity. */
       #list[hidden],
-      #preview[hidden],
+      #side[hidden],
+      #strip[hidden],
       #spot-empty[hidden] {
         display: none;
       }
@@ -59,12 +61,19 @@
         border-right: 1px solid var(--line);
       }
       .row {
+        position: relative;
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 6px 8px;
+        padding: 6px 38px 6px 8px;
         border-radius: 8px;
         cursor: default;
+      }
+      .row .tick {
+        top: 0;
+        bottom: 0;
+        right: 0;
+        width: 38px;
       }
       .row.selected {
         background: color-mix(in srgb, var(--accent) 20%, transparent);
@@ -115,9 +124,46 @@
         font-size: 11px;
         color: var(--muted);
       }
-      #preview {
+      #side {
         flex: 1;
         min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      #strip {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+        margin: 0 16px 12px;
+        padding-top: 10px;
+        border-top: 1px solid var(--line);
+      }
+      .strip-thumb {
+        width: 48px;
+        height: 36px;
+        flex: none;
+        overflow: hidden;
+        border-radius: 5px;
+        background: var(--tile);
+        outline: 1.5px solid var(--accent);
+      }
+      .strip-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      .strip-thumb:hover {
+        opacity: 0.6;
+      }
+      .strip-more {
+        padding-left: 4px;
+        color: var(--muted);
+      }
+      #preview {
+        flex: 1;
+        min-height: 0;
         display: flex;
         flex-direction: column;
         gap: 12px;
@@ -150,6 +196,9 @@
         gap: 6px;
         color: var(--muted);
         text-align: center;
+      }
+      .selection-bar {
+        height: 40px;
       }
       #hints {
         position: relative;
@@ -246,10 +295,14 @@
       </div>
       <div id="body">
         <div id="list"></div>
-        <div id="preview"></div>
+        <div id="side">
+          <div id="preview"></div>
+          <div id="strip" hidden></div>
+        </div>
         <div id="spot-empty" hidden></div>
       </div>
       <div id="hints"></div>
+      <div id="selection-bar" class="selection-bar" hidden></div>
       <div id="context-menu"></div>
     </div>
     <script type="module" src="spotlight.js"></script>

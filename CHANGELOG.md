@@ -10,6 +10,28 @@ Every version has its own entry, written before the tag is created: one short,
 precise bullet per change the user can see, and for a fix the symptom and its
 cause. The full rules are in [CLAUDE.md](CLAUDE.md).
 
+## 2.5.0 — 2026-12-17
+
+### Added
+- **Copy several screenshots at once** (macOS and Windows), from the search and from
+  the menu-bar or tray popover. Point at a screenshot and click the round tick, or
+  hold Ctrl (⌘ on macOS) and click it; from then on a plain click ticks or unticks.
+  Ctrl+C (⌘C) or the Copy button at the bottom copies them all.
+- Several screenshots are copied as files: they paste in a folder, a mail or a chat
+  that takes files, but not in an image editor. A single one is still copied as a
+  picture.
+- In the search, Shift+↓ and Shift+↑ tick from the keyboard. Ticks are kept when you
+  search for something else, and the ticked screenshots show under the preview; click
+  one there to remove it.
+- Esc unticks everything before it closes the window. While screenshots are ticked,
+  Preview, Rename, Open Folder, Move to Trash and the Actions menu are off.
+- The popover now confirms a copy at the bottom, and the message after a copy from
+  the search says how many screenshots were copied.
+
+### Fixed
+- macOS in French: right-clicking a screenshot in the search also listed Settings.
+  The entry was left out by its English name.
+
 ## 2.4.5 — 2026-11-09
 
 ### Fixed

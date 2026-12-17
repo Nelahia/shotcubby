@@ -6,6 +6,8 @@ import { createSpotlightActions } from "./spotlight-actions.js";
 import { createContextMenu } from "./spotlight-context-menu.js";
 import { renderPreview } from "./spotlight-preview.js";
 import { watchScreenshotChanges } from "./spotlight-sync.js";
+import { listenToSpotlightKeys } from "./spotlight-keys.js";
+import { createSpotlightSelection } from "./spotlight-selection.js";
 
 const state = {
   shots: [],
@@ -37,6 +39,15 @@ function move(delta) {
   updateSelection();
 }
 
+/** Shift + arrow: ticks the current row and the one it moves to. */
+function extend(delta) {
+  const from = selected();
+  if (!from) return;
+  footer.close();
+  move(delta);
+  ticks.add(from.id, state.selection);
+}
+
 async function reset() {
   state.shots = await invoke("list_screenshots");
   state.query = "";
@@ -46,6 +57,7 @@ async function reset() {
   searchInput.value = "";
   footer.close();
   contextMenu.hide();
+  ticks.clear();
   render();
   searchInput.focus();
 }
@@ -60,6 +72,7 @@ async function syncShots(renamed) {
   if (renamed) {
     movedIds.set(renamed.old_id, renamed.item.id);
     if (state.selection === renamed.old_id) state.selection = renamed.item.id;
+    ticks.rename(renamed.old_id, renamed.item.id);
   }
   const seq = ++syncSeq;
   const shots = await invoke("list_screenshots");
@@ -69,6 +82,7 @@ async function syncShots(renamed) {
   if (!results().some((s) => s.id === state.selection)) state.selection = results()[0]?.id ?? null;
   // Rebuilding the rows would drop the input the user is typing a name into.
   if (!state.renamingId) render();
+  ticks.keepOnly(shots);
 }
 
 function render() {
@@ -77,11 +91,12 @@ function render() {
 
   const listEl = document.getElementById("list");
   const previewEl = document.getElementById("preview");
+  const sideEl = document.getElementById("side");
   const emptyEl = document.getElementById("spot-empty");
 
   if (list.length === 0) {
     listEl.hidden = true;
-    previewEl.hidden = true;
+    sideEl.hidden = true;
     emptyEl.hidden = false;
     emptyEl.innerHTML = "";
     emptyEl.appendChild(
@@ -92,17 +107,35 @@ function render() {
   }
 
   listEl.hidden = false;
-  previewEl.hidden = false;
+  sideEl.hidden = false;
   emptyEl.hidden = true;
 
   const rowCallbacks = {
+    onClick: (shot, withCtrl) => {
+      if (withCtrl || ticks.isTicking()) rowCallbacks.onTick(shot);
+      else rowCallbacks.onSelect(shot);
+    },
+    onTick: (shot) => {
+      state.selection = shot.id;
+      if (state.renamingId) {
+        state.renamingId = null;
+        render();
+      } else {
+        updateSelection();
+      }
+      footer.close();
+      ticks.toggle(shot.id);
+      searchInput.focus(); // ready to type the next search
+    },
     onSelect: (shot) => {
       state.selection = shot.id;
       state.renamingId = null;
       footer.close();
       render();
     },
-    onOpen: previewSelected,
+    onOpen: (withCtrl) => {
+      if (!withCtrl && !ticks.isTicking()) previewSelected();
+    },
     onCommitRename: commitRename,
     onCancelRename: () => {
       state.renamingId = null;
@@ -121,6 +154,7 @@ function render() {
     );
   }
 
+  ticks.paintRows();
   renderPreview(previewEl, selected(), (shot) => shot.id === state.selection);
 
   const selectedRow = listEl.querySelector(".row.selected");
@@ -168,6 +202,7 @@ function beginRename() {
 
 const { copySelected, previewSelected, revealSelected, deleteSelected } = createSpotlightActions({
   getSelected: selected,
+  getCopied: () => (ticks.isTicking() ? ticks.ids() : [selected()?.id].filter(Boolean)),
   onDeleted: (shot) => {
     state.shots = state.shots.filter((s) => s.id !== shot.id);
     const list = results();
@@ -176,11 +211,14 @@ const { copySelected, previewSelected, revealSelected, deleteSelected } = create
   },
 });
 
+/** Esc: the search text first, so the ticks survive a new search, then the ticks, then the panel. */
 function closeOrClearSearch() {
   if (state.query) {
     state.query = "";
     searchInput.value = "";
     render();
+  } else if (ticks.isTicking()) {
+    ticks.clear();
   } else {
     currentWindow().hide();
   }
@@ -200,69 +238,6 @@ function hasSelectedSearchText() {
   return document.activeElement === searchInput && searchInput.selectionStart !== searchInput.selectionEnd;
 }
 
-document.addEventListener("keydown", (e) => {
-  if (state.renamingId) return; // the row's own input handles Enter/Escape
-
-  const ctrl = e.ctrlKey || e.metaKey;
-
-  if (contextMenu.isOpen()) {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      contextMenu.hide();
-    }
-    return;
-  }
-
-  if (footer.isOpen()) {
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      footer.moveHighlight(1);
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      footer.moveHighlight(-1);
-    } else if (e.key === "Enter") {
-      e.preventDefault();
-      footer.runHighlighted();
-    } else if (e.key === "Escape" || (ctrl && e.key.toLowerCase() === "k")) {
-      e.preventDefault();
-      footer.close();
-    }
-    return;
-  }
-
-  if (e.key === "ArrowDown") {
-    e.preventDefault();
-    move(1);
-  } else if (e.key === "ArrowUp") {
-    e.preventDefault();
-    move(-1);
-  } else if (e.key === "Enter") {
-    e.preventDefault();
-    previewSelected();
-  } else if (e.key === "Escape") {
-    e.preventDefault();
-    closeOrClearSearch();
-  } else if (ctrl && e.key.toLowerCase() === "k") {
-    e.preventDefault();
-    footer.toggle();
-  } else if (ctrl && e.key.toLowerCase() === "r") {
-    e.preventDefault();
-    revealSelected();
-  } else if (ctrl && e.key.toLowerCase() === "c" && !hasSelectedSearchText()) {
-    e.preventDefault();
-    copySelected();
-  } else if (ctrl && e.key.toLowerCase() === "e") {
-    e.preventDefault();
-    beginRename();
-  } else if (ctrl && e.key === ",") {
-    e.preventDefault();
-    invoke("open_settings_window");
-  } else if (ctrl && e.key === "Backspace") {
-    e.preventDefault();
-    deleteSelected();
-  }
-});
-
 listen("spotlight-shown", reset);
 watchScreenshotChanges(syncShots);
 
@@ -273,15 +248,40 @@ const footer = createSpotlightFooter(document.getElementById("hints"), {
   rename: beginRename,
   trash: deleteSelected,
   settings: () => invoke("open_settings_window"),
+  extend: () => extend(1),
 });
 
+const ticks = createSpotlightSelection({ getShots: () => state.shots, onCopy: copySelected });
+
+const copyAction = { keys: "Ctrl C", label: t("Copy"), run: copySelected };
 const itemActions = [
   { keys: "↩", label: t("Preview"), run: previewSelected },
-  { keys: "Ctrl C", label: t("Copy"), run: copySelected },
+  copyAction,
   { keys: "Ctrl E", label: t("Rename"), run: beginRename },
   { keys: "Ctrl R", label: t("Open Folder"), run: revealSelected },
   { keys: "Ctrl ⌫", label: t("Move to Trash"), run: deleteSelected, destructive: true },
 ];
-const contextMenu = createContextMenu(document.getElementById("context-menu"), itemActions);
+const contextMenu = createContextMenu(document.getElementById("context-menu"), () =>
+  ticks.isTicking() ? [copyAction] : itemActions
+);
+
+listenToSpotlightKeys({
+  footer,
+  contextMenu,
+  isRenaming: () => Boolean(state.renamingId),
+  isTicking: ticks.isTicking,
+  hasSelectedText: hasSelectedSearchText,
+  actions: {
+    move,
+    extend,
+    preview: previewSelected,
+    copy: copySelected,
+    reveal: revealSelected,
+    rename: beginRename,
+    trash: deleteSelected,
+    escape: closeOrClearSearch,
+    settings: () => invoke("open_settings_window"),
+  },
+});
 
 reset();

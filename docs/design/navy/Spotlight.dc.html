@@ -36,12 +36,15 @@ body{margin:0}
 <div style="font-size: 13px; font-weight: 600; color: {{row.ink}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{row.name}}</div>
 <div style="font-size: 11px; color: {{row.muted}}; margin-top: 1px">{{row.time}}</div>
 </div>
+<sc-if value="{{ticking}}" hint-placeholder-val="{{false}}">
+<span style="margin-left: auto; flex-shrink: 0; width: 18px; height: 18px; box-sizing: border-box; border-radius: 99px; display: flex; align-items: center; justify-content: center; background: {{row.tickBg}}; border: 1.5px solid {{row.tickLine}}"><sc-if value="{{row.ticked}}" hint-placeholder-val="{{false}}"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="{{t.bg}}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></sc-if></span>
+</sc-if>
 </div>
 </sc-for>
 </div>
 
 <div style="flex: 1; min-width: 0; box-sizing: border-box; padding: 14px 18px 14px 10px; display: flex; flex-direction: column; gap: 12px">
-<div style="position: relative; height: 230px; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, {{t.surface}}, {{t.raised}}); border: 1px solid {{t.line}}">
+<div style="position: relative; height: {{previewHeight}}; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, {{t.surface}}, {{t.raised}}); border: 1px solid {{t.line}}">
 <div style="position: absolute; left: 7%; top: 10%; width: 38%; height: 7%; border-radius: 4px; background: {{t.strong}}"></div>
 <div style="position: absolute; left: 7%; top: 24%; width: 62%; height: 5%; border-radius: 3px; background: {{t.line}}"></div>
 <div style="position: absolute; left: 7%; top: 34%; width: 52%; height: 5%; border-radius: 3px; background: {{t.line}}"></div>
@@ -52,24 +55,44 @@ body{margin:0}
 <div style="font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 12.5px; color: {{t.ink}}">Screenshot 2026-10-24 194813.png</div>
 <div style="font-size: 12px; color: {{t.muted}}; margin-top: 4px">24/10/2026 19:48:13 · file</div>
 </div>
+<sc-if value="{{ticking}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 6px; padding-top: 10px; border-top: 1px solid {{t.line}}">
+<sc-for list="{{strip}}" as="thumb" hint-placeholder-count="3">
+<div style="width: 46px; height: 32px; box-sizing: border-box; border-radius: 6px; background: {{thumb.bg}}; border: 1.5px solid {{t.accent}}"></div>
+</sc-for>
+</div>
+</sc-if>
 </div>
 
 </div>
 
+<sc-if value="{{ticking}}" hint-placeholder-val="{{false}}">
+<div style="height: 44px; flex-shrink: 0; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-top: 1px solid {{t.line}}; background: {{t.surface}}">
+<button aria-label="Cancel" style="width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: {{t.muted}}; display: flex; align-items: center; justify-content: center; padding: 0">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>
+</button>
+<span style="flex: 1; font-size: 13px; font-weight: 500; color: {{t.ink}}">3 selected</span>
+<button style="display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: {{t.accent}}; color: {{t.bg}}; font: inherit; font-size: 13px; font-weight: 600"><span>Copy</span><span style="font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11px">Ctrl C</span></button>
+</div>
+</sc-if>
+<sc-if value="{{idle}}" hint-placeholder-val="{{true}}">
 <div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; border-top: 1px solid {{t.line}}; font-size: 12px; color: {{t.muted}}">
 <div style="display: flex; align-items: center; gap: 16px">
 <span style="display: flex; align-items: center; gap: 8px"><span style="padding: 2px 7px; border-radius: 6px; background: {{t.surface}}; border: 1px solid {{t.line}}">&#8629;</span>Preview</span>
 <span style="display: flex; align-items: center; gap: 8px"><span style="font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: {{t.surface}}; border: 1px solid {{t.line}}">Ctrl C</span>Copy</span>
+<span style="display: flex; align-items: center; gap: 8px"><span style="font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: {{t.surface}}; border: 1px solid {{t.line}}">Shift &#8595;</span>Select</span>
 </div>
 <span style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 600; color: {{t.ink}}">Actions</span><span style="font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 11px; padding: 2px 7px; border-radius: 6px; background: {{t.surface}}; border: 1px solid {{t.line}}">Ctrl K</span></span>
 </div>
+</sc-if>
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"$preview":{"width":760,"height":460}}'>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["dark","light"],"default":"dark"},"state":{"editor":"enum","options":["idle","ticking"],"default":"idle"},"$preview":{"width":760,"height":460}}'>
 class Component extends DCLogic {
 renderVals() {
 const light = this.props.mode === 'light';
+const ticking = this.props.state === 'ticking';
 const t = light
 ? { bg: '#DCE3EF', surface: '#F3F6FB', raised: '#C7D1E3', strong: '#98A9C4', muted: '#536684', ink: '#111522', accent: '#303D59', line: 'rgba(17,21,34,0.14)' }
 : { bg: '#111522', surface: '#1E263B', raised: '#303D59', strong: '#536684', muted: '#98A9C4', ink: '#DCE3EF', accent: '#98A9C4', line: 'rgba(152,169,196,0.18)' };
@@ -83,8 +106,10 @@ const names = [
 ];
 const rows = names.map((n, i) => {
 const on = i === 2;
+const ticked = i === 0 || i === 2 || i === 4;
 return {
-name: n[0], time: n[1],
+name: n[0], time: n[1], ticked,
+tickBg: ticked ? t.accent : 'transparent', tickLine: ticked ? t.accent : t.muted,
 bg: on ? t.raised : 'transparent',
 ring: on ? t.strong : 'transparent',
 thumb: 'linear-gradient(135deg, ' + t.surface + ', ' + t.raised + ')',
@@ -92,7 +117,8 @@ bar: t.strong, bar2: t.line,
 ink: t.ink, muted: t.muted
 };
 });
-return { t, rows };
+const strip = rows.filter((row) => row.ticked).map((row) => ({ bg: row.thumb }));
+return { t, rows, strip, ticking, idle: !ticking, previewHeight: ticking ? '205px' : '230px' };
 }
 }
 </script>

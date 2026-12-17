@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <title>ShotCubby</title>
     <link rel="stylesheet" href="shared.css" />
+    <link rel="stylesheet" href="selection.css" />
     <style>
       body {
         padding: 14px;
@@ -12,7 +13,9 @@
          outrank the UA stylesheet's [hidden]{display:none} by specificity. */
       #access-card[hidden],
       #empty-state[hidden],
-      #filter-bar[hidden] {
+      #filter-bar[hidden],
+      #footer[hidden],
+      #copy-status[hidden] {
         display: none;
       }
       #header {
@@ -119,6 +122,28 @@
         object-fit: cover;
         display: block;
       }
+      .tile .tick {
+        left: 0;
+        top: 0;
+        width: 28px;
+        height: 26px;
+      }
+      /* On top of any picture, light or dark. */
+      .tile:not(.ticked) .tick-circle {
+        border-color: #fff;
+        background: rgba(17, 21, 34, 0.5);
+      }
+      .tile.ticked::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 8px;
+        box-shadow: inset 0 0 0 2.5px var(--accent);
+        pointer-events: none;
+      }
+      .ticking .scrim {
+        display: none;
+      }
       .shot-name {
         font-family: ui-monospace, Consolas, monospace;
         font-size: 11px;
@@ -173,6 +198,20 @@
         padding: 10px 6px 0;
         margin-top: 8px;
         border-top: 1px solid var(--line);
+      }
+      .selection-bar,
+      #copy-status {
+        height: 41px;
+        margin-top: 8px;
+      }
+      #copy-status {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border-top: 1px solid var(--line);
+        background: var(--panel);
+        font-weight: 500;
       }
       .footer-btn {
         display: flex;
@@ -284,6 +323,8 @@
           <span style="color: var(--muted)" data-i18n>Quit</span>
         </button>
       </div>
+      <div id="selection-bar" class="selection-bar" hidden></div>
+      <div id="copy-status" role="status" hidden></div>
     </div>
     <script type="module" src="popover.js"></script>
   </body>
